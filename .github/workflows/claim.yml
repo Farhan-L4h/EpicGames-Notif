@@ -1,0 +1,41 @@
+name: Claim Epic free games
+
+on:
+  schedule:
+    # Thursday 17:30 UTC; adjust to your preferred window and timezone/DST.
+    - cron: '30 17 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epic-free-games-claim
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Restore Epic browser session
+        env:
+          EPIC_STORAGE_STATE_B64: ${{ secrets.EPIC_STORAGE_STATE_B64 }}
+        run: |
+          node -e "require('fs').writeFileSync('storageState.json', Buffer.from(process.env.EPIC_STORAGE_STATE_B64 || '', 'base64'))"
+          node -e "const s=require('./storageState.json'); if(!Array.isArray(s.cookies)) process.exit(1)"
+      - name: Check and claim current free games
+        run: npm run claim
+        env:
+          EPIC_STORAGE_STATE_PATH: storageState.json
+          EPIC_LOCALE: en-US
+          EPIC_COUNTRY: US
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
