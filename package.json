@@ -1,0 +1,10 @@
+{
+  "name": "epic-free-games-claimer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub Actions runner for Epic Games Store free game claims with Telegram alerts",
+  "scripts": { "claim": "node src/claim.js", "auth:setup": "node src/setup-auth.js" },
+  "dependencies": { "playwright": "^1.56.1" },
+  "devDependencies": {}
+}
