@@ -6,6 +6,7 @@
   "description": "GitHub Actions runner for Epic Games Store free game claims with Telegram alerts",
   "scripts": {
     "claim": "node src/claim.js",
+    "notify:free-games": "node src/notify-free-games.js",
     "auth:setup": "node src/setup-auth.js",
     "auth:brave": "node src/export-brave-state.js"
   },
