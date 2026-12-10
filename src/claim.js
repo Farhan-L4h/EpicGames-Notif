@@ -1,4 +1,6 @@
 import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import { epicStorageState } from './epic-storage-state.js';
 
 const log = (level, message, data = {}) => console.log(JSON.stringify({ time: new Date().toISOString(), level, message, ...data }));
 const locale = process.env.EPIC_LOCALE || 'en-US';
@@ -83,8 +85,11 @@ try {
   const games = activeFreeOffers(await response.json());
   log('info', 'Current free games loaded', { count: games.length, titles: games.map(g => g.title) });
   if (!games.length) { await notify('Epic Games Auto Claimer: no active free base games found.'); process.exit(0); }
+  const savedState = JSON.parse(await readFile(statePath, 'utf8'));
+  const storageState = epicStorageState(savedState);
+  if (!storageState.cookies.length) throw new Error('No valid Epic cookies found in storage state; export the Brave session again.');
   browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ storageState: statePath, locale });
+  const context = await browser.newContext({ storageState, locale });
   const page = await context.newPage();
   const results = [];
   for (const game of games) results.push(await claimOne(page, game));
