@@ -1,0 +1,55 @@
+name: Epic free game alerts
+
+on:
+  schedule:
+    # Thursday 17:30 UTC; adjust this window if desired.
+    - cron: '30 17 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epic-free-game-alerts
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Find current Epic giveaways and notify Telegram
+        id: notify
+        run: npm run notify:free-games
+        env:
+          EPIC_LOCALE: en-US
+          EPIC_COUNTRY: US
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Notify Telegram if workflow setup failed
+        if: ${{ failure() && steps.notify.outcome != 'failure' }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chatId, RUN_URL: runUrl } = process.env;
+          if (!token || !chatId) {
+            console.error('Telegram secrets are missing; cannot send setup failure alert.');
+            process.exit(0);
+          }
+          const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text: `Epic free game workflow setup failed. Check: ${runUrl}`, disable_web_page_preview: true }),
+          });
+          if (!response.ok) throw new Error(`Telegram returned HTTP ${response.status}`);
+          console.log('Telegram setup failure alert sent.');
+          NODE
