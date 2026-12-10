@@ -23,10 +23,32 @@ npm run claim
 
 `auth:setup` opens a local browser. Sign in on Epic's own page and complete any CAPTCHA/2FA yourself. Once signed in, return to the terminal and press Enter. The resulting `storageState.json` is a bearer session credential: keep it private, never commit it, and revoke active sessions from Epic account settings if exposed. The repository ignores it by default.
 
+### Use an Epic session already open in Brave
+
+`npm run auth:brave` connects to a local Brave instance and writes only Epic-domain cookies and local storage to the Playwright `storageState.json` format. Cookie values are not printed, and cookies for other sites are excluded.
+
+1. Fully exit Brave, including background processes.
+2. Start Brave with its local DevTools port enabled. For a standard Windows install, run this in PowerShell (adjust the path if Brave is installed elsewhere):
+
+   ```powershell
+   & "$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe" --remote-debugging-port=9222
+   ```
+
+   Keep this port on your own computer. Do not expose it to your network. If Brave does not open with the port, use a dedicated Brave profile with remote debugging enabled, sign in to Epic there yourself, and use that profile.
+3. Open or confirm the signed-in Epic Store tab, then run:
+
+   ```sh
+   npm run auth:brave
+   ```
+
+4. Encode the generated `storageState.json` and set `EPIC_STORAGE_STATE_B64` as described below.
+
+This helper runs only on the same computer as Brave. GitHub-hosted Actions cannot control your local browser, and exporting a session does not clear or bypass Cloudflare challenges. If Epic challenges the Actions runner, finish the claim manually and refresh the saved session only after Epic login works normally.
+
 ## GitHub Actions setup
 
 1. Create a **private** GitHub repository and push these project files. Keep `.gitignore` in place.
-2. On a trusted local machine, run `npm install` then `npm run auth:setup`. This creates `storageState.json` after you personally sign in. Refresh this session whenever Epic expires it.
+2. On a trusted local machine, run `npm install`, then create `storageState.json` with either `npm run auth:setup` or the Brave steps above. Refresh this session whenever Epic expires it.
 3. Encode the exact JSON file as one Base64 line:
 
    - macOS/Linux: `base64 -w 0 storageState.json` (on macOS use `base64 < storageState.json | tr -d '\n'`)
@@ -37,7 +59,7 @@ npm run claim
    - `TELEGRAM_BOT_TOKEN`: create a bot with Telegram's official BotFather and paste its token.
    - `TELEGRAM_CHAT_ID`: the destination chat ID. Start the bot / send it a message first. For a group, add the bot and use the group's chat ID.
 5. In **Actions**, enable workflows. Use **Claim Epic free games → Run workflow** to try it once. Review the job log and Telegram result. The workflow is scheduled for Thursdays at 17:30 UTC; change the cron in `.github/workflows/claim.yml` if desired. GitHub scheduled runs are approximate and may be delayed; Actions schedules also run from the default branch.
-6. To refresh the Epic session, rerun local `npm run auth:setup`, encode the newly generated state, and update `EPIC_STORAGE_STATE_B64` in repository secrets.
+6. To refresh the Epic session, rerun either local auth setup method, encode the newly generated state, and update `EPIC_STORAGE_STATE_B64` in repository secrets.
 
 ## Local notifications / configuration
 
