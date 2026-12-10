@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { epicStorageState } from './epic-storage-state.js';
 
 const endpoint = process.env.BRAVE_CDP_URL || 'http://127.0.0.1:9222';
 const output = resolve(process.argv[2] || 'storageState.json');
@@ -20,17 +21,7 @@ try {
   }
   if (!epicHosts.size) throw new Error('Open an Epic Games Store tab in Brave, then run this command again.');
 
-  const snapshot = await context.storageState();
-  const state = {
-    cookies: snapshot.cookies.filter(cookie => {
-      const domain = cookie.domain.replace(/^\./, '');
-      return domain === 'epicgames.com' || domain.endsWith('.epicgames.com');
-    }),
-    origins: snapshot.origins.filter(origin => {
-      const host = new URL(origin.origin).hostname;
-      return host === 'epicgames.com' || host.endsWith('.epicgames.com');
-    }),
-  };
+  const state = epicStorageState(await context.storageState());
   if (!state.cookies.length) throw new Error('No Epic session cookies found in the connected Brave profile.');
 
   await writeFile(output, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
