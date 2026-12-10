@@ -15,6 +15,7 @@ async function notify(message) {
     body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, text: message, disable_web_page_preview: true }),
   });
   if (!response.ok) throw new Error(`Telegram notification failed (HTTP ${response.status})`);
+  log('info', 'Telegram notification sent');
 }
 
 function activeFreeOffers(payload) {
