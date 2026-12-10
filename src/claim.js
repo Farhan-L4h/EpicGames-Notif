@@ -7,6 +7,7 @@ const locale = process.env.EPIC_LOCALE || 'en-US';
 const country = process.env.EPIC_COUNTRY || 'US';
 const statePath = process.env.EPIC_STORAGE_STATE_PATH || 'storageState.json';
 const base = 'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions';
+const humanCheck = /captcha|security challenge|verify you are human|two.factor|two factor authentication|enter.*security code|one more step|complete a security check|just a moment|checking your browser|cloudflare/i;
 
 async function notify(message) {
   if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) return;
@@ -43,7 +44,7 @@ async function claimOne(page, game) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForTimeout(2500);
   const body = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
-  if (/captcha|security challenge|verify you are human|two.factor|two factor authentication|enter.*security code/.test(body)) {
+  if (humanCheck.test(body)) {
     throw new Error(`Epic requires manual CAPTCHA/2FA/security verification for ${game.title}`);
   }
   if (/sign in to your epic games account|log in to your epic games account/.test(body) || /\/id\/login/.test(page.url())) {
@@ -53,14 +54,15 @@ async function claimOne(page, game) {
   const getButton = buttons.filter({ hasText: /^\s*(get|claim|obtain)\s*$/i }).first();
   const already = /in library|owned|you already own|thank you for your purchase/.test(body);
   if (already) return { status: 'already-owned', title: game.title };
-  if (await getButton.count() === 0) {
-    const link = page.getByRole('link', { name: /^\s*(get|claim|obtain)\s*$/i }).first();
-    if (await link.count()) await link.click();
-    else throw new Error(`Could not find a safe free-game Get button for ${game.title}`);
-  } else await getButton.click();
+  let cta = getButton;
+  if (await cta.count() === 0) cta = page.getByRole('link', { name: /^\s*(get|claim|obtain)\s*$/i }).first();
+  if (await cta.count() === 0) cta = page.getByText('Get', { exact: true }).first();
+  if (await cta.count() === 0 || !await cta.isVisible())
+    throw new Error(`Could not find a visible free-game Get control for ${game.title}`);
+  await cta.click();
   await page.waitForTimeout(2500);
   const current = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
-  if (/captcha|security challenge|verify you are human|two.factor|two factor authentication|enter.*security code/.test(current))
+  if (humanCheck.test(current))
     throw new Error(`Epic requires manual CAPTCHA/2FA/security verification for ${game.title}`);
   if (/place order|complete purchase|review order/.test(current)) {
     // Only continue when checkout clearly states the total is zero.
@@ -73,7 +75,7 @@ async function claimOne(page, game) {
   }
   await page.waitForTimeout(3500);
   const result = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
-  if (/captcha|security challenge|verify you are human|two.factor|two factor authentication|enter.*security code/.test(result))
+  if (humanCheck.test(result))
     throw new Error(`Epic requires manual CAPTCHA/2FA/security verification for ${game.title}`);
   if (/in library|owned|thank you for your purchase|order confirmation/.test(result)) return { status: 'claimed', title: game.title };
   throw new Error(`Claim outcome could not be confirmed for ${game.title}; check Epic order history`);
